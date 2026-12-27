@@ -4,8 +4,10 @@ import {
     getWellSimulation,
     getDateRange
 } from '../controllers/simulationController.js';
+import { readLimit } from '../middleware/validate.js';
 
 const router = express.Router();
+router.use(readLimit());
 
 // Get date range for a state
 router.get('/:stateCode/daterange', getDateRange);

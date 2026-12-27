@@ -1,6 +1,9 @@
 import Well from '../models/Well.js';
 import StateConfig from '../models/StateConfig.js';
 
+// One point is made for every day, so the range needs an end.
+const MAX_DAYS = 60 * 366;
+
 /**
  * Linear Interpolation Algorithm
  * Calculates the depth for a specific date based on surrounding readings
@@ -75,7 +78,7 @@ export const getStateSimulation = async (req, res) => {
         const { stateCode } = req.params;
         const { date, district } = req.query;
 
-        if (!date) {
+        if (!date || Number.isNaN(Date.parse(date))) {
             return res.status(400).json({ message: 'Date parameter is required (YYYY-MM-DD)' });
         }
 
@@ -147,7 +150,7 @@ export const getStateSimulation = async (req, res) => {
         });
     } catch (error) {
         console.error('Simulation error:', error);
-        res.status(500).json({ message: error.message });
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };
 
@@ -168,6 +171,10 @@ export const getWellSimulation = async (req, res) => {
         if (startDate && endDate) {
             const start = new Date(startDate);
             const end = new Date(endDate);
+            const days = (end - start) / (24 * 60 * 60 * 1000);
+            if (!(days >= 0 && days <= MAX_DAYS)) {
+                return res.status(400).json({ message: 'Please use two dates in order, at most 60 years apart' });
+            }
             const timeSeries = [];
 
             // Generate daily data points
@@ -194,7 +201,7 @@ export const getWellSimulation = async (req, res) => {
         }
 
         // Single date
-        if (!date) {
+        if (!date || Number.isNaN(Date.parse(date))) {
             return res.status(400).json({ message: 'Date parameter is required' });
         }
 
@@ -214,7 +221,8 @@ export const getWellSimulation = async (req, res) => {
             readings: well.readings
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };
 
@@ -247,6 +255,7 @@ export const getDateRange = async (req, res) => {
             maxDate: maxDate ? maxDate.toISOString().split('T')[0] : null
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };

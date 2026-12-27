@@ -9,7 +9,8 @@ export const getAllStates = async (req, res) => {
         const states = await StateConfig.find().select('stateCode name mapCenter zoomLevel');
         res.json(states);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };
 
@@ -45,7 +46,8 @@ export const getStateConfig = async (req, res) => {
             districtBlocks
         });
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };
 
@@ -65,6 +67,7 @@ export const getStateWells = async (req, res) => {
         const wells = await Well.find(query).select('wellId district block coordinates criticalDepth soilProfile');
         res.json(wells);
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error(error);
+        res.status(500).json({ message: 'Something went wrong on the server' });
     }
 };

@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { escapeHtml } from '../middleware/validate.js';
 
 // Create transporter with Gmail SMTP
 const createTransporter = () => {
@@ -46,17 +47,17 @@ export const sendExportEmail = async ({ to, name, downloadLink, stateName, distr
                         <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">Groundwater Monitoring Platform</p>
                     </div>
                     <div class="content">
-                        <p>Hello <strong>${name}</strong>,</p>
+                        <p>Hello <strong>${escapeHtml(name)}</strong>,</p>
                         <p>Your groundwater data export is ready for download!</p>
                         
                         <div class="info-box">
-                            <strong>📍 Location:</strong> ${locationText}<br>
+                            <strong>📍 Location:</strong> ${escapeHtml(locationText)}<br>
                             <strong>📊 Format:</strong> CSV (Comma Separated Values)<br>
                             <strong>📅 Generated:</strong> ${new Date().toLocaleDateString('en-IN', { dateStyle: 'full' })}
                         </div>
                         
                         <p style="text-align: center;">
-                            <a href="${downloadLink}" class="btn">📥 Download CSV Data</a>
+                            <a href="${escapeHtml(downloadLink)}" class="btn">📥 Download CSV Data</a>
                         </p>
                         
                         <p style="color: #64748b; font-size: 14px;">
