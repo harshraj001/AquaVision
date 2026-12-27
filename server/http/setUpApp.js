@@ -4,7 +4,7 @@ import cors from 'cors';
 import stateRoutes from '../routes/stateRoutes.js';
 import simulationRoutes from '../routes/simulationRoutes.js';
 import exportRoutes from '../routes/exportRoutes.js';
-import { needsDatabase } from '../config/db.js';
+import connectDB, { databaseStatus, needsDatabase } from '../config/db.js';
 import { onlyPlainText } from '../middleware/validate.js';
 
 // Everything the app does, without the port, so the tests can use it. This file
@@ -29,10 +29,12 @@ export const setUpApp = (app, { database = needsDatabase } = {}) => {
     app.use('/api/simulation', database, simulationRoutes);
     app.use('/api/export', database, exportRoutes);
 
-    app.get('/api/health', (req, res) => {
+    app.get('/api/health', async (req, res) => {
+        if (process.env.MONGODB_URI) await connectDB().catch(() => {});
         res.json({
             status: 'ok',
             message: 'AquaVision India API is running',
+            database: databaseStatus(),
             timestamp: new Date().toISOString()
         });
     });

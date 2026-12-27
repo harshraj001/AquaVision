@@ -81,7 +81,14 @@ test('without a database the answer says so, and the server keeps running', asyn
     await new Promise(done => alone.once('listening', done));
     const at = `http://127.0.0.1:${alone.address().port}/api`;
     assert.equal((await fetch(`${at}/states`)).status, 503);
-    assert.equal((await fetch(`${at}/health`)).status, 200);
+    const health = async () => (await (await fetch(`${at}/health`)).json()).database;
+    assert.equal(await health(), 'MONGODB_URI is not set');
+    mock.method(console, 'error', () => {});
+    process.env.MONGODB_URI = 'nonsense';
+    assert.equal(await health(), 'MONGODB_URI is not a valid address');
+    process.env.MONGODB_URI = 'mongodb+srv://asha:secret@cluster.invalid/x';
+    assert.equal(await health(), 'the address in MONGODB_URI does not exist');
+    delete process.env.MONGODB_URI;
     alone.close();
 });
 
