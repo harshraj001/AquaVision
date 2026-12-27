@@ -3,7 +3,7 @@
 A production-ready **MERN Stack** web application for groundwater resource evaluation. This Digital Twin platform simulates spatiotemporal groundwater fluctuations across Indian states using real CGWB data.
 
 ![AquaVision India](https://img.shields.io/badge/status-active-success.svg)
-![Node.js](https://img.shields.io/badge/Node.js-18.x-green.svg)
+![Node.js](https://img.shields.io/badge/Node.js-20.19+-green.svg)
 ![React](https://img.shields.io/badge/React-18.x-blue.svg)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green.svg)
 
@@ -25,7 +25,7 @@ A production-ready **MERN Stack** web application for groundwater resource evalu
 | Backend | Node.js, Express.js |
 | Database | MongoDB (Mongoose) |
 | Deployment | Vercel (Frontend), Render (Backend) |
-| Tools | json2csv, Axios, Nodemailer |
+| Tools | Axios, Nodemailer |
 
 ## 📁 Project Structure
 
@@ -58,7 +58,7 @@ main/
 
 ### Prerequisites
 
-- Node.js 18.x or higher
+- Node.js 20.19 or higher
 - MongoDB (local or Atlas connection)
 - npm or yarn
 
@@ -124,6 +124,7 @@ The backend is ready for Render. Set the following environment variables:
 - `GMAIL_USER`
 - `GMAIL_APP_PASSWORD`
 - `BASE_URL` (Your deployed backend URL)
+- `TRUST_PROXY` (How many proxies are in front of the server. Not needed on Render; use `1` behind one other proxy)
 
 ## 📡 API Endpoints
 

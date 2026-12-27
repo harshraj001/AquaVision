@@ -2,9 +2,16 @@ import Well from '../models/Well.js';
 import StateConfig from '../models/StateConfig.js';
 import { sendExportEmail } from '../services/emailService.js';
 import crypto from 'crypto';
+import { csvCell, isEmail, isName } from '../middleware/validate.js';
 
 // Store pending exports (in production, use Redis or database)
 const pendingExports = new Map();
+
+const forgetExpiredExports = () => {
+    for (const [token, request] of pendingExports) {
+        if (Date.now() > request.expiresAt) pendingExports.delete(token);
+    }
+};
 
 // Request data export
 export const requestExport = async (req, res) => {
@@ -15,10 +22,12 @@ export const requestExport = async (req, res) => {
             return res.status(400).json({ message: 'State, name, and email are required' });
         }
 
-        // Validate email format
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!isEmail(email)) {
             return res.status(400).json({ message: 'Invalid email format' });
+        }
+
+        if (!isName(name)) {
+            return res.status(400).json({ message: 'Please enter a name with letters only, up to 80 characters' });
         }
 
         // Get state config for name
@@ -26,6 +35,13 @@ export const requestExport = async (req, res) => {
         if (!stateConfig) {
             return res.status(404).json({ message: 'State not found' });
         }
+
+        // The district goes into the email and the file name, so it has to be a real one
+        if (district && !(await Well.exists({ stateCode, district }))) {
+            return res.status(404).json({ message: 'District not found' });
+        }
+
+        forgetExpiredExports();
 
         // Generate unique export token
         const exportToken = crypto.randomBytes(32).toString('hex');
@@ -128,17 +144,17 @@ export const downloadExport = async (req, res) => {
                 well.coordinates?.lat || '',
                 well.coordinates?.lng || '',
                 well.criticalDepth || 40,
-                `"${soilProfile}"`,
-                `"${dates}"`,
-                `"${depths}"`
-            ].join(','));
+                soilProfile,
+                dates,
+                depths
+            ].map(csvCell).join(','));
         }
 
         const csvContent = csvRows.join('\n');
 
         // Set response headers for CSV download
         const filename = exportRequest.district
-            ? `aquavision_${exportRequest.stateCode}_${exportRequest.district.replace(/\s+/g, '_')}.csv`
+            ? `aquavision_${exportRequest.stateCode}_${exportRequest.district.replace(/[^A-Za-z0-9-]+/g, '_')}.csv`
             : `aquavision_${exportRequest.stateCode}_all_districts.csv`;
 
         res.setHeader('Content-Type', 'text/csv');
