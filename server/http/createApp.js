@@ -1,20 +1,22 @@
 import express from 'express';
 import cors from 'cors';
 
-import stateRoutes from './routes/stateRoutes.js';
-import simulationRoutes from './routes/simulationRoutes.js';
-import exportRoutes from './routes/exportRoutes.js';
-import { onlyPlainText } from './middleware/validate.js';
+import stateRoutes from '../routes/stateRoutes.js';
+import simulationRoutes from '../routes/simulationRoutes.js';
+import exportRoutes from '../routes/exportRoutes.js';
+import { needsDatabase } from '../config/db.js';
+import { onlyPlainText } from '../middleware/validate.js';
 
-// The app on its own, without the database or the port, so the tests can use it.
-export const createApp = () => {
+// The app on its own, without the port, so the tests can use it. This file is
+// not called app.js: Vercel would take it for the file that starts the server.
+export const createApp = ({ database = needsDatabase } = {}) => {
     const app = express();
     app.disable('x-powered-by');
 
     // Behind Render or another proxy, the visitor's address is in a header.
     // TRUST_PROXY says how many proxies there are, so the limits count visitors
-    // and not the proxy. Render always has one.
-    app.set('trust proxy', Number(process.env.TRUST_PROXY ?? (process.env.RENDER ? 1 : 0)));
+    // and not the proxy. Vercel and Render always have one.
+    app.set('trust proxy', Number(process.env.TRUST_PROXY ?? (process.env.VERCEL || process.env.RENDER ? 1 : 0)));
 
     // "?district=Pune" is text. "?district[$ne]=x" would be a database command,
     // so the simple parser is used, which only makes text.
@@ -24,9 +26,9 @@ export const createApp = () => {
     app.use(express.json({ limit: '10kb' }));
     app.use(onlyPlainText);
 
-    app.use('/api/states', stateRoutes);
-    app.use('/api/simulation', simulationRoutes);
-    app.use('/api/export', exportRoutes);
+    app.use('/api/states', database, stateRoutes);
+    app.use('/api/simulation', database, simulationRoutes);
+    app.use('/api/export', database, exportRoutes);
 
     app.get('/api/health', (req, res) => {
         res.json({

@@ -2,10 +2,13 @@ import { test, beforeEach, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 process.env.TRUST_PROXY = '1';
+process.env.EXPORT_SECRET = 'only for the tests';
 import nodemailer from 'nodemailer';
-import { createApp } from '../app.js';
+import { createApp } from '../http/createApp.js';
 import Well from '../models/Well.js';
 import StateConfig from '../models/StateConfig.js';
+import Limit from '../models/Limit.js';
+import { makeExportToken } from '../services/exportLink.js';
 import { csvCell, isName } from '../middleware/validate.js';
 
 // The database and the mail server are stood in for, so nothing is really sent.
@@ -26,6 +29,11 @@ mock.method(StateConfig, 'findOne', async (query) => { asked.push(query); return
 mock.method(Well, 'find', find);
 mock.method(Well, 'findOne', async (query) => { asked.push(query); return wells[0]; });
 mock.method(Well, 'exists', async (query) => wells.some(w => w.district === query.district));
+const counts = new Map();
+mock.method(Limit, 'findOneAndUpdate', async ({ _id }) => {
+    counts.set(_id, (counts.get(_id) || 0) + 1);
+    return { count: counts.get(_id), resetTime: new Date(Date.now() + 60000) };
+});
 mock.method(console, 'log', () => {});
 
 // Every test is a new visitor, so the limits of one do not reach the next.
@@ -34,7 +42,7 @@ beforeEach(async () => {
     server?.close();
     sent.length = asked.length = 0;
     visitor++;
-    server = createApp().listen(0, '127.0.0.1');
+    server = createApp({ database: (req, res, next) => next() }).listen(0, '127.0.0.1');
     await new Promise(done => server.once('listening', done));
     base = `http://127.0.0.1:${server.address().port}/api`;
 });
@@ -49,11 +57,30 @@ test('an export is emailed and its file can be downloaded', async () => {
     assert.equal((await post(good)).status, 200);
     assert.equal(sent.length, 1);
     assert.match(sent[0].html, /Asha D&#39;Souza/);
-    const token = sent[0].html.match(/download\/([0-9a-f]{64})/)[1];
+    const token = sent[0].html.match(/download\/([\w.-]+)/)[1];
     const file = await fetch(`${base}/export/download/${token}`);
     assert.equal(file.headers.get('content-disposition'), 'attachment; filename="aquavision_MH_Pune.csv"');
     const row = (await file.text()).split('\n')[1];
     assert.equal(row, `W1,MH,Pune,"'=HYPERLINK(""x"")",18.5,73.8,40,Topsoil > Sand,2024-01-01; 2024-01-11,10; 20`);
+});
+
+test('an export link works on another copy of the server, but not when changed or old', async () => {
+    const get = (token) => fetch(`${base}/export/download/${token}`);
+    const token = makeExportToken({ stateCode: 'MH', district: 'Pune' });
+    assert.equal((await get(token)).status, 200);
+    const [, signature] = token.split('.');
+    const other = Buffer.from(JSON.stringify({ stateCode: 'KA', district: null, expiresAt: Date.now() + 1000 })).toString('base64url');
+    for (const bad of [`${other}.${signature}`, other, 'x', `${token}x`]) assert.equal((await get(bad)).status, 404, bad);
+    assert.equal((await get(makeExportToken({ stateCode: 'MH' }, Date.now() - 25 * 60 * 60 * 1000))).status, 410);
+});
+
+test('without a database the answer says so, and the server keeps running', async () => {
+    const alone = createApp({ database: (req, res) => res.status(503).json({ message: 'no database' }) }).listen(0, '127.0.0.1');
+    await new Promise(done => alone.once('listening', done));
+    const at = `http://127.0.0.1:${alone.address().port}/api`;
+    assert.equal((await fetch(`${at}/states`)).status, 503);
+    assert.equal((await fetch(`${at}/health`)).status, 200);
+    alone.close();
 });
 
 test('nobody can put their own content or links into our email', async () => {
