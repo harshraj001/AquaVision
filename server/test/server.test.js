@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 process.env.TRUST_PROXY = '1';
 process.env.EXPORT_SECRET = 'only for the tests';
 import nodemailer from 'nodemailer';
-import { createApp } from '../http/createApp.js';
+import express from 'express';
+import { readFileSync, existsSync } from 'node:fs';
+import { setUpApp } from '../http/setUpApp.js';
 import Well from '../models/Well.js';
 import StateConfig from '../models/StateConfig.js';
 import Limit from '../models/Limit.js';
@@ -42,7 +44,7 @@ beforeEach(async () => {
     server?.close();
     sent.length = asked.length = 0;
     visitor++;
-    server = createApp({ database: (req, res, next) => next() }).listen(0, '127.0.0.1');
+    server = setUpApp(express(), { database: (req, res, next) => next() }).listen(0, '127.0.0.1');
     await new Promise(done => server.once('listening', done));
     base = `http://127.0.0.1:${server.address().port}/api`;
 });
@@ -75,7 +77,7 @@ test('an export link works on another copy of the server, but not when changed o
 });
 
 test('without a database the answer says so, and the server keeps running', async () => {
-    const alone = createApp({ database: (req, res) => res.status(503).json({ message: 'no database' }) }).listen(0, '127.0.0.1');
+    const alone = setUpApp(express(), { database: (req, res) => res.status(503).json({ message: 'no database' }) }).listen(0, '127.0.0.1');
     await new Promise(done => alone.once('listening', done));
     const at = `http://127.0.0.1:${alone.address().port}/api`;
     assert.equal((await fetch(`${at}/states`)).status, 503);
@@ -132,4 +134,11 @@ test('names and cells', () => {
     for (const name of ['Ravi', 'आशा शर्मा', 'J. R. Rao', 'Anne-Marie O’Neil']) assert.ok(isName(name), name);
     assert.equal(csvCell(-3.5), '-3.5');
     assert.equal(csvCell('-cmd'), "'-cmd");
+});
+
+test('Vercel can find the file that starts the server', () => {
+    const start = readFileSync(new URL('../server.js', import.meta.url), 'utf8');
+    assert.match(start, /from 'express'/);
+    assert.match(start, /export default app/);
+    for (const name of ['app.js', 'index.js']) assert.ok(!existsSync(new URL(`../${name}`, import.meta.url)), name);
 });

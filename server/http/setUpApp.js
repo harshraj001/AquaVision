@@ -7,10 +7,9 @@ import exportRoutes from '../routes/exportRoutes.js';
 import { needsDatabase } from '../config/db.js';
 import { onlyPlainText } from '../middleware/validate.js';
 
-// The app on its own, without the port, so the tests can use it. This file is
-// not called app.js: Vercel would take it for the file that starts the server.
-export const createApp = ({ database = needsDatabase } = {}) => {
-    const app = express();
+// Everything the app does, without the port, so the tests can use it. This file
+// is not called app.js: Vercel would take it for the one that starts the server.
+export const setUpApp = (app, { database = needsDatabase } = {}) => {
     app.disable('x-powered-by');
 
     // Behind Render or another proxy, the visitor's address is in a header.

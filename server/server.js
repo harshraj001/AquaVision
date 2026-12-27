@@ -1,10 +1,13 @@
+// Vercel starts the server from this file. It finds it by its name and by the
+// import of express, so both have to stay.
+import express from 'express';
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
-import { createApp } from './http/createApp.js';
+import { setUpApp } from './http/setUpApp.js';
 
 dotenv.config();
 
-const app = createApp();
+const app = setUpApp(express());
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
@@ -13,5 +16,4 @@ app.listen(PORT, () => {
 
 connectDB().catch(() => {}); // the reason is logged, and requests try again
 
-// Vercel starts the server from here
 export default app;
