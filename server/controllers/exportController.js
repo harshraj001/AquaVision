@@ -1,17 +1,8 @@
 import Well from '../models/Well.js';
 import StateConfig from '../models/StateConfig.js';
 import { sendExportEmail } from '../services/emailService.js';
-import crypto from 'crypto';
+import { makeExportToken, readExportToken } from '../services/exportLink.js';
 import { csvCell, isEmail, isName } from '../middleware/validate.js';
-
-// Store pending exports (in production, use Redis or database)
-const pendingExports = new Map();
-
-const forgetExpiredExports = () => {
-    for (const [token, request] of pendingExports) {
-        if (Date.now() > request.expiresAt) pendingExports.delete(token);
-    }
-};
 
 // Request data export
 export const requestExport = async (req, res) => {
@@ -41,26 +32,9 @@ export const requestExport = async (req, res) => {
             return res.status(404).json({ message: 'District not found' });
         }
 
-        forgetExpiredExports();
-
-        // Generate unique export token
-        const exportToken = crypto.randomBytes(32).toString('hex');
-        const expiresAt = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
-
-        // Store export request
-        pendingExports.set(exportToken, {
-            stateCode,
-            district: district || null,
-            name,
-            email,
-            stateName: stateConfig.name,
-            expiresAt,
-            createdAt: Date.now()
-        });
-
         // Generate download link
         const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
-        const downloadLink = `${baseUrl}/api/export/download/${exportToken}`;
+        const downloadLink = `${baseUrl}/api/export/download/${makeExportToken({ stateCode, district })}`;
 
         // Send email
         await sendExportEmail({
@@ -87,15 +61,12 @@ export const downloadExport = async (req, res) => {
     try {
         const { token } = req.params;
 
-        // Get export request
-        const exportRequest = pendingExports.get(token);
+        const exportRequest = readExportToken(token);
         if (!exportRequest) {
-            return res.status(404).json({ message: 'Export not found or link expired' });
+            return res.status(404).json({ message: 'This export link is not valid. Please request a new export.' });
         }
 
-        // Check if expired
         if (Date.now() > exportRequest.expiresAt) {
-            pendingExports.delete(token);
             return res.status(410).json({ message: 'Export link has expired. Please request a new export.' });
         }
 
@@ -170,7 +141,7 @@ export const downloadExport = async (req, res) => {
 // Get export status
 export const getExportStatus = async (req, res) => {
     const { token } = req.params;
-    const exportRequest = pendingExports.get(token);
+    const exportRequest = readExportToken(token);
 
     if (!exportRequest) {
         return res.json({ valid: false, message: 'Export not found' });

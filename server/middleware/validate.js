@@ -1,4 +1,5 @@
 import { rateLimit } from 'express-rate-limit';
+import { DatabaseStore } from './limitStore.js';
 
 // Every value a visitor sends has to be text. A nested value such as
 // {"stateCode": {"$ne": ""}} would reach the database as a command.
@@ -50,8 +51,9 @@ const HOUR = 60 * 60 * 1000;
 // Exports send an email from our account, so there are few of them, both for
 // one visitor and for one mailbox.
 export const exportLimits = () => [
-    limit(HOUR, 10, 'Too many exports. Please try again in an hour.'),
+    limit(HOUR, 10, 'Too many exports. Please try again in an hour.', { store: new DatabaseStore('visitor') }),
     limit(24 * HOUR, 3, 'This address already got its exports for today.', {
+        store: new DatabaseStore('mailbox'),
         keyGenerator: (req) => `to:${String(req.body?.email).trim().toLowerCase()}`
     })
 ];

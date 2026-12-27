@@ -24,7 +24,7 @@ A production-ready **MERN Stack** web application for groundwater resource evalu
 | Frontend | React 18, Vite, Tailwind CSS, Leaflet, Recharts, Framer Motion |
 | Backend | Node.js, Express.js |
 | Database | MongoDB (Mongoose) |
-| Deployment | Vercel (Frontend), Render (Backend) |
+| Deployment | Vercel |
 | Tools | Axios, Nodemailer |
 
 ## 📁 Project Structure
@@ -118,13 +118,14 @@ npm run dev
 ### Frontend (Vercel)
 The frontend is optimized for Vercel. Ensure you set the `VITE_API_BASE_URL` environment variable in your Vercel project settings to point to your deployed backend.
 
-### Backend (Render)
-The backend is ready for Render. Set the following environment variables:
+### Backend (Vercel or Render)
+On Vercel, make a second project with `server` as its root directory. It also runs on Render. Set the following environment variables:
 - `MONGODB_URI`
 - `GMAIL_USER`
 - `GMAIL_APP_PASSWORD`
 - `BASE_URL` (Your deployed backend URL)
-- `TRUST_PROXY` (How many proxies are in front of the server. Not needed on Render; use `1` behind one other proxy)
+- `TRUST_PROXY` (How many proxies are in front of the server. Not needed on Vercel or Render; use `1` behind one other proxy)
+- `EXPORT_SECRET` (Any long random text that signs the export links. Without it, `MONGODB_URI` is used)
 
 ## 📡 API Endpoints
 
